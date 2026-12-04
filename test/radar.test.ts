@@ -31,6 +31,11 @@ test('percentile picks the p95 of durations', () => {
   assert.equal(percentile([100], 95), 100);
 });
 
+test('large per-tool histories compute max duration without overflowing the call stack', () => {
+  const records = Array.from({ length: 150_000 }, (_, durationMs) => record({ durationMs }));
+  assert.equal(reliability(records)[0]!.maxMs, 149_999);
+});
+
 test('alerts fire for high error rate and streaks, quiet tools stay silent', () => {
   const items = reliability([
     record({ tool: 'flaky', at: at(1), isError: true }),
