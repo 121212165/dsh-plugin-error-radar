@@ -63,7 +63,7 @@ function pct(value: number): string {
 
 function scopeLabel(scope: HealthScope): string {
   if (scope.days === null) return scope.to ? `全部记录（${scope.from?.slice(0, 10)} → ${scope.to?.slice(0, 10)}）` : '没有记录';
-  return `近 ${scope.days} 天${scope.to ? `（至 ${scope.to.slice(0, 16).replace('T', ' ')}）` : ''}`;
+  return `近 ${scope.days} 天${scope.to ? `（至 ${scope.to.slice(0, 16).replace('T', ' ')} UTC）` : ''}`;
 }
 
 /** `limit` keeps the ranking short — the point of /health is one screen. */

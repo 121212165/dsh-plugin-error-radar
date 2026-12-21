@@ -67,3 +67,14 @@ test('rendering ranks by error rate and includes alert block', () => {
   assert.ok(text.includes('连败 3'));
   assert.ok(renderRadar([], []).includes('还没有'));
 });
+
+test('equal timestamps keep their trace order when computing streaks', () => {
+  const same = '2026-09-29T00:00:00.000Z';
+  const items = reliability([
+    record({ at: same, isError: true }),
+    record({ at: same, isError: false }),
+    record({ at: same, isError: true }),
+    record({ at: same, isError: true }),
+  ]);
+  assert.equal(items[0]!.worstRun, 2, 'stable chronological order: error, success, error, error');
+});

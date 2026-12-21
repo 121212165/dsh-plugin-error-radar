@@ -40,7 +40,7 @@ export function reliability(records: TraceLineLike[]): ToolReliability[] {
   for (const [tool, group] of byTool) {
     const durations = group.map((record) => record.durationMs).filter((value) => Number.isFinite(value) && value >= 0);
     const errors = group.filter((record) => record.isError).length;
-    const chronological = [...group].sort((a, b) => (a.at < b.at ? -1 : 1));
+    const chronological = [...group].sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : 0));
     let worstRun = 0;
     let run = 0;
     for (const record of chronological) {

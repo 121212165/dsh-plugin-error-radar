@@ -4,11 +4,11 @@
 
 import assert from 'node:assert/strict';
 import { after, test } from 'node:test';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { apply, readTrace } from '../src/plugin.ts';
+import { apply, expandHome, readTrace } from '../src/plugin.ts';
 
 interface CapturedCommand {
   name: string;
@@ -103,4 +103,64 @@ test('corrupt trace lines are counted, not silently dropped', () => {
   assert.equal(parsed.skipped, 1);
   const report = commands.get('health')!.handler({ rawInput: '' });
   assert.ok(report.text.includes('⚠ 1 行损坏被跳过（全量窗口统计）'), report.text);
+});
+
+test('/health rejects malformed --days instead of silently falling back to 3 days', () => {
+  const { commands, dataDir } = mount();
+  trace(dataDir, [call('read', false, 1)]);
+  for (const bad of ['--days', '--days=', '--days 3abc', '--days 3.5', '--day 5', 'extra words', '--days 3 extra']) {
+    const refused = commands.get('health')!.handler({ rawInput: bad });
+    assert.equal(refused.kind, 'error', `${bad} → ${refused.text}`);
+    assert.ok(refused.text.includes('--days 要是 1–365 的整数'), refused.text);
+  }
+  for (const ok of ['', '--days 3', '--days=30', '  --days   7  ']) {
+    const accepted = commands.get('health')!.handler({ rawInput: ok });
+    assert.equal(accepted.kind, 'success', `${ok} → ${accepted.text}`);
+  }
+});
+
+test('trace read failures are friendly command errors, not uncaught exceptions', () => {
+  const blocked = mount();
+  rmSync(blocked.dataDir, { recursive: true, force: true });
+  writeFileSync(blocked.dataDir, 'not a directory', 'utf8');
+  for (const name of ['radar', 'health']) {
+    const result = blocked.commands.get(name)!.handler({ rawInput: '' });
+    assert.equal(result.kind, 'error', `${name}: ${result.text}`);
+    assert.ok(result.text.includes('读取 tool-trace 失败'), result.text);
+    assert.ok(result.text.includes('dataDir 不是目录'), result.text);
+  }
+
+  const fileEntry = mount();
+  mkdirSync(join(fileEntry.dataDir, 'tool-trace-2026-10.jsonl'));
+  for (const name of ['radar', 'health']) {
+    const result = fileEntry.commands.get(name)!.handler({ rawInput: '' });
+    assert.equal(result.kind, 'error', `${name}: ${result.text}`);
+    assert.ok(result.text.includes('读取 tool-trace 失败'), result.text);
+    assert.ok(result.text.includes('无法读取 tool-trace-2026-10.jsonl'), result.text);
+  }
+});
+
+test('the corrupt-line warning survives /radar and /health early exits', () => {
+  const empty = mount();
+  trace(empty.dataDir, ['{ half-written']);
+  const radarEmpty = empty.commands.get('radar')!.handler({});
+  assert.equal(radarEmpty.kind, 'error');
+  assert.ok(radarEmpty.text.includes('⚠ 1 行损坏被跳过'), radarEmpty.text);
+  const healthEmpty = empty.commands.get('health')!.handler({ rawInput: '' });
+  assert.equal(healthEmpty.kind, 'error');
+  assert.ok(healthEmpty.text.includes('⚠ 1 行损坏被跳过（全量窗口统计）'), healthEmpty.text);
+
+  const stale = mount();
+  trace(stale.dataDir, [call('read', false, 200), '{ half-written']);
+  const healthStale = stale.commands.get('health')!.handler({ rawInput: '' });
+  assert.equal(healthStale.kind, 'success');
+  assert.ok(healthStale.text.includes('最近 3 天没有工具调用记录'), healthStale.text);
+  assert.ok(healthStale.text.includes('⚠ 1 行损坏被跳过（全量窗口统计）'), healthStale.text);
+});
+
+test('expandHome only expands a bare tilde or a tilde followed by a separator', () => {
+  assert.equal(expandHome('~foo'), '~foo');
+  assert.equal(expandHome('~'), homedir());
+  assert.equal(expandHome('~/plugins'), join(homedir(), 'plugins'));
+  assert.equal(expandHome('~\\plugins'), join(homedir(), 'plugins'));
 });
