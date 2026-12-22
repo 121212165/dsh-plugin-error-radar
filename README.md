@@ -3,7 +3,7 @@
 > 🧩 **dsh 插件家族**（22 件）：总目录 **[dsh-plugin-family](https://github.com/121212165/dsh-plugin-family)** ｜ 明星插件：**[ide-hub](https://github.com/121212165/dsh-plugin-ide-hub)** 跨 IDE 统一管理 · **[task-forge](https://github.com/121212165/dsh-plugin-task-forge)** 跨窗口无损交接 · **[quota](https://github.com/121212165/dsh-plugin-quota)** 实时用量仪表
 
 
-**EN** · Tool reliability radar over dsh-plugin-tool-trace data: per-tool error rate, failure streaks, p95 latency — and deliberate silence below 3 calls so one fluke is never reported as a systemic problem (`/radar`), plus a one-screen go/no-go verdict over a recent window (`/health --days 3`). · 14 `node --test` green · verified against real tool-trace sidecars on this machine, including the corrupt-line `skipped` counter path.
+**EN** · Tool reliability radar over dsh-plugin-tool-trace data: per-tool error rate, failure streaks, p95 latency — and deliberate silence below 3 calls so one fluke is never reported as a systemic problem (`/radar`), plus a one-screen go/no-go verdict over a recent window (`/health --days 3`). · 22 `node --test` green · verified against real tool-trace sidecars on this machine, including the corrupt-line `skipped` counter path.
 
 DeepSeek Harness (dsh) 插件：**工具可靠性雷达**。读 [tool-trace](https://github.com/121212165/dsh-plugin-tool-trace) 的调用边车，按工具算错误率、连续失败次数、p95/最慢耗时，并对"系统性坏掉"和"只是抖动"分别告警。
 
@@ -49,11 +49,11 @@ DeepSeek Harness (dsh) 插件：**工具可靠性雷达**。读 [tool-trace](htt
 | `dataDir` | `~/.dsh/tool-trace` | tool-trace 边车目录，**本插件只读** |
 | `errorRateAlert` | `20` | 告警线（百分比 1–100） |
 
-只读取 `tool-trace-YYYY-MM.jsonl` 命名的文件；损坏行跳过并在输出末尾报数（`⚠ N 行损坏被跳过`）。
+只读取 `tool-trace-YYYY-MM.jsonl` 命名的文件；损坏行跳过并在输出末尾报数（`⚠ N 行损坏被跳过`），无有效记录或窗口内为空时也会保留这条提示。`/health` 的 `--days` 只接受 `1..365` 的十进制整数（`--days 7` 或 `--days=7`），空参数走默认 3 天，其余写法直接报错而不静默回退。
 
 ## 安装
 
-三步，实测于 `@deepseek-ai/dsh@0.1.7-alpha.1`（需 `pnpm` 在 PATH 上）：
+三步，实测于 `@deepseek-ai/dsh@0.2.2-rc.1`（需 `pnpm` 在 PATH 上）：
 
 ```sh
 # ① 装进 profile：dsh plugin 把参数原样转发给 pnpm，git 包会自动跑 prepare 构建 lib/
@@ -70,6 +70,6 @@ dsh plugin --profile web add github:121212165/dsh-plugin-error-radar
 自检挂载：`dsh --profile web --dump-config | grep dsh-plugin-error-radar`，应看到该条目。
 ## 验证状态
 
-- 14 个 `node --test` 全绿：雷达纯函数 4（错误率、连败串、p95 边界、双类告警触发与静默）+ 健康判定纯函数 4（窗口裁剪、总量/最慢/阻塞、一屏渲染的四种结论、窗口标签不许说谎）+ 装配层 6（真临时 `tool-trace-*.jsonl` 上跑 `/health` 与 `/radar`：无数据点名目录、干净窗口、连败判定、`--days` 收窄与放宽、坏参数拒绝、损坏行计数；坏 `errorRateAlert` 启动即失败点名 error-radar）。
+- 22 个 `node --test` 全绿：雷达纯函数 6（错误率与连败、p95 边界、大历史不爆栈、双类告警触发与静默、渲染、同时间戳保序）+ 健康判定纯函数 4（窗口裁剪、总量/最慢/阻塞、一屏渲染的四种结论、窗口标签显式 UTC）+ trace 行解析 2（合法记录、拒绝负/非有限计数与 turn）+ 装配层 10（真临时 `tool-trace-*.jsonl` 上跑 `/health` 与 `/radar`：无数据点名目录、干净窗口、连败判定、`--days` 收窄与放宽、严格拒绝坏参数、损坏行计数及早退保留、读盘失败转中文错误、`expandHome` 只展开 `~`/`~/`/`~\`、坏 `errorRateAlert` 启动即失败点名 error-radar）。
 - 本机 live：读真实 tool-trace 边车（含 `quota_check` 等真实记录）出表；`skipped` 计数走真实容错解析路径。
 - 已知局限：样本极少时（<3 次调用）刻意不告警，避免一次抖动就报"系统性问题"。

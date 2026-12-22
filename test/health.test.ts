@@ -94,4 +94,6 @@ test('the health screen says one thing up front: can work start', () => {
 test('the scope label never claims a window it did not use', () => {
   assert.ok(renderHealth(verdict([], [], { days: null, from: '2026-09-01T00:00:00.000Z', to: '2026-10-02T00:00:00.000Z' }), [], []).startsWith('工具健康：全部记录（2026-09-01 → 2026-10-02）'));
   assert.ok(renderHealth(verdict([], [], { days: null, from: null, to: null }), [], []).includes('没有记录'));
+  assert.ok(renderHealth(verdict([], [], SCOPE), [], []).includes('至 2026-10-02 10:00 UTC'), 'the window stamp is explicitly UTC');
 });
+
